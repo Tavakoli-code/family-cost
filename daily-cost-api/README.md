@@ -272,6 +272,19 @@ Reverse-proxy IP handling must be configured for the actual trusted infrastructu
 
 The rate limiter does not change authentication credentials, JWT expiration, refresh token rotation, or logout behavior.
 
+## Members
+
+| Endpoint                                           | Who                       | Purpose                                                                                                       |
+| -------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET /families/:familyId/members`                  | any member                | Active members, owner first. `isMe` marks the caller. No emails.                                              |
+| `PATCH /families/:familyId/members/:memberId/role` | owner                     | `{ "role": "ADMIN" \| "MEMBER" \| "VIEWER" }`. `OWNER` can never be assigned; the owner's role cannot change. |
+| `DELETE /families/:familyId/members/:memberId`     | owner, admin              | Admins cannot remove admins. The owner cannot be removed; you cannot remove yourself.                         |
+| `POST /families/:familyId/members/leave`           | everyone except the owner | The owner deletes the family instead.                                                                         |
+
+`:memberId` is the membership id from the list, not the user id. Removing or leaving sets the membership to `REMOVED`: transactions stay and keep their author, and the person can rejoin through a new invitation.
+
+Error codes the apps handle: `MEMBER_NOT_FOUND` (404), `OWNER_PROTECTED` (403), `ADMIN_REMOVAL_FORBIDDEN` (403), `SELF_REMOVAL_NOT_ALLOWED` (400), `OWNER_CANNOT_LEAVE` (409), `MEMBER_CHANGED` (409, another admin changed the member first: refresh and retry). After being removed, the person gets `404 NOT_FOUND` on every request to that family.
+
 ## Health and API documentation
 
 ### Health
