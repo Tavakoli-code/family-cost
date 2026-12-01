@@ -203,6 +203,22 @@ describe('MembersService.changeRole', () => {
     expect(error.code).toBe('MEMBER_CHANGED');
     expect(error.getStatus()).toBe(409);
   });
+
+  it('refuses callers who are not the owner, whatever the permission matrix says', async () => {
+    const { prisma, service } = setup();
+    for (const role of [
+      FamilyRole.ADMIN,
+      FamilyRole.MEMBER,
+      FamilyRole.VIEWER,
+    ]) {
+      const error = await failure(
+        service.changeRole(FAMILY, 'member-1', 'MEMBER', actor(role)),
+      );
+      expect(error.code).toBe('FORBIDDEN');
+      expect(error.getStatus()).toBe(403);
+    }
+    expect(prisma.member.findFirst).not.toHaveBeenCalled();
+  });
 });
 
 describe('MembersService.remove', () => {

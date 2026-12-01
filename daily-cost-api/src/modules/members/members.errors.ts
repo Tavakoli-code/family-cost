@@ -46,3 +46,10 @@ export const memberChanged = () =>
     'This member was changed by someone else. Refresh and try again',
     HttpStatus.CONFLICT,
   );
+
+export const onlyOwnerCanChangeRoles = () =>
+  new AppException(
+    ErrorCode.FORBIDDEN,
+    'Only the owner can change roles',
+    HttpStatus.FORBIDDEN,
+  );

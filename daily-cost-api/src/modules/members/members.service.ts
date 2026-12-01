@@ -8,6 +8,7 @@ import {
   memberChanged,
   memberNotFound,
   notAllowedToRemove,
+  onlyOwnerCanChangeRoles,
   ownerCannotLeave,
   ownerProtected,
   selfRemovalNotAllowed,
@@ -67,7 +68,8 @@ export class MembersService {
     role: AssignableRole,
     actor: MemberActor,
   ): Promise<MemberResponseDto> {
-    // The DTO already blocks this; kept so the rule holds for any caller.
+    if (actor.role !== FamilyRole.OWNER) throw onlyOwnerCanChangeRoles();
+
     if ((role as FamilyRole) === FamilyRole.OWNER) {
       throw ownerProtected('Ownership cannot be assigned');
     }
