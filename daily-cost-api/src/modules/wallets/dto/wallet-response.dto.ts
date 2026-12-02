@@ -29,15 +29,25 @@ export class WalletResponseDto {
   @ApiProperty({
     example: 500000,
     description:
-      'The starting amount, in minor units. The current balance is not part of this response yet.',
+      'The amount the wallet started with, in minor units. It can be corrected with `PATCH`.',
   })
   openingBalanceMinor: number;
+
+  @ApiProperty({
+    example: 450000,
+    description:
+      'The current balance in minor units: `openingBalanceMinor + income - expense + transfers in - transfers out`. ' +
+      'Always calculated from the ledger, never stored; deleted transactions are ignored. ' +
+      'It can be negative, and it can exceed 2000000000 even though a single amount cannot: use a 64-bit integer.',
+  })
+  balanceMinor: number;
 
   @ApiProperty({
     enum: RecordStatus,
     enumName: 'RecordStatus',
     example: RecordStatus.ACTIVE,
-    description: '`INACTIVE` means archived',
+    description:
+      '`INACTIVE` means archived. Archived wallets keep their balance.',
   })
   status: RecordStatus;
 

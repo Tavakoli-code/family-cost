@@ -34,7 +34,14 @@ function setup() {
     },
     $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
   };
-  return { prisma, tx, service: new WalletsService(prisma as never) };
+  // Balances come from WalletBalancesService (tested on its own): none recorded here.
+  const balances = { getTotals: jest.fn().mockResolvedValue(new Map()) };
+  return {
+    prisma,
+    tx,
+    balances,
+    service: new WalletsService(prisma as never, balances as never),
+  };
 }
 
 async function failure(promise: Promise<unknown>): Promise<AppException> {
@@ -99,6 +106,7 @@ describe('WalletsService.list', () => {
       name: 'Home cash',
       type: WalletType.CASH,
       openingBalanceMinor: 500_000,
+      balanceMinor: 500_000,
       status: RecordStatus.ACTIVE,
       createdAt: expect.any(Date),
       updatedAt: expect.any(Date),
