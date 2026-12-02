@@ -1,0 +1,3 @@
+export const WALLET_NAME_MAX_LENGTH = 60;
+
+export const MAX_OPENING_BALANCE_MINOR = 2_000_000_000;
