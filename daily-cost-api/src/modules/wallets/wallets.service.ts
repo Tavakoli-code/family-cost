@@ -4,6 +4,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import type { CreateWalletDto } from './dto/create-wallet.dto';
 import type { UpdateWalletDto } from './dto/update-wallet.dto';
 import type { WalletResponseDto } from './dto/wallet-response.dto';
+import { balanceOf } from './wallet-balance';
+import { WalletBalancesService } from './wallet-balances.service';
 import {
   walletHasTransactions,
   walletNameTaken,
@@ -18,7 +20,7 @@ const WALLET_SELECT = {
   status: true,
   createdAt: true,
   updatedAt: true,
-  creator: { select: { id: true, fullName: true } }, // never the email
+  creator: { select: { id: true, fullName: true } },
 } satisfies Prisma.WalletSelect;
 
 type WalletRow = Prisma.WalletGetPayload<{ select: typeof WALLET_SELECT }>;
@@ -27,7 +29,10 @@ type WalletRow = Prisma.WalletGetPayload<{ select: typeof WALLET_SELECT }>;
 export class WalletsService {
   private readonly logger = new Logger(WalletsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly balances: WalletBalancesService,
+  ) {}
 
   async list(
     familyId: string,
@@ -36,16 +41,19 @@ export class WalletsService {
     const where: Prisma.WalletWhereInput = { familyId, deletedAt: null };
     if (!includeArchived) where.status = RecordStatus.ACTIVE;
 
-    const rows = await this.prisma.wallet.findMany({
-      where,
-      select: WALLET_SELECT,
-      orderBy: [{ status: 'asc' }, { createdAt: 'asc' }], // active first, then oldest first
-    });
-    return rows.map((row) => this.toResponse(row));
+    const [rows, totals] = await Promise.all([
+      this.prisma.wallet.findMany({
+        where,
+        select: WALLET_SELECT,
+        orderBy: [{ status: 'asc' }, { createdAt: 'asc' }],
+      }),
+      this.balances.getTotals(familyId),
+    ]);
+    return rows.map((row) => this.toResponse(row, balanceOf(row, totals)));
   }
 
   async get(familyId: string, walletId: string): Promise<WalletResponseDto> {
-    return this.toResponse(await this.getRow(familyId, walletId));
+    return this.withBalance(familyId, await this.getRow(familyId, walletId));
   }
 
   async create(
@@ -69,7 +77,7 @@ export class WalletsService {
     this.logger.log(
       `Wallet ${row.id} (${row.type}) created in family ${familyId} by user ${userId}`,
     );
-    return this.toResponse(row);
+    return this.toResponse(row, row.openingBalanceMinor);
   }
 
   async update(
@@ -78,8 +86,7 @@ export class WalletsService {
     userId: string,
     dto: UpdateWalletDto,
   ): Promise<WalletResponseDto> {
-    const current = await this.getRow(familyId, walletId); // 404 first, before any other check
-
+    const current = await this.getRow(familyId, walletId);
     const data: Prisma.WalletUpdateInput = {};
     if (dto.name !== undefined) data.name = dto.name;
     if (dto.type !== undefined) data.type = dto.type;
@@ -88,23 +95,19 @@ export class WalletsService {
       data.openingBalanceMinor = dto.openingBalanceMinor;
 
     const changed = Object.keys(data);
-    if (changed.length === 0) return this.toResponse(current);
+    if (changed.length === 0) return this.withBalance(familyId, current);
 
     if (dto.name !== undefined)
       await this.assertNameAvailable(familyId, dto.name, walletId);
 
+    let row: WalletRow;
     try {
-      const row = await this.prisma.wallet.update({
+      row = await this.prisma.wallet.update({
         where: { id: walletId, familyId, deletedAt: null },
         data,
         select: WALLET_SELECT,
       });
-      this.logger.log(
-        `Wallet ${walletId} of family ${familyId} updated by user ${userId} (fields: ${changed.join(', ')})`,
-      );
-      return this.toResponse(row);
     } catch (error) {
-      // Deleted by someone else between the read and the write.
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2025'
@@ -113,8 +116,17 @@ export class WalletsService {
       }
       throw error;
     }
+
+    this.logger.log(
+      `Wallet ${walletId} of family ${familyId} updated by user ${userId} (fields: ${changed.join(', ')})`,
+    );
+    return this.withBalance(familyId, row);
   }
 
+  /**
+   * Soft delete, allowed only for a wallet no transaction uses. The row is locked
+   * while the check runs, so a transaction cannot be added between check and delete.
+   */
   async remove(
     familyId: string,
     walletId: string,
@@ -156,6 +168,7 @@ export class WalletsService {
     return row;
   }
 
+  /** Names are unique per family, ignoring case, among wallets that are not deleted. */
   private async assertNameAvailable(
     familyId: string,
     name: string,
@@ -175,12 +188,21 @@ export class WalletsService {
     if (taken) throw walletNameTaken();
   }
 
-  private toResponse(row: WalletRow): WalletResponseDto {
+  private async withBalance(
+    familyId: string,
+    row: WalletRow,
+  ): Promise<WalletResponseDto> {
+    const totals = await this.balances.getTotals(familyId, row.id);
+    return this.toResponse(row, balanceOf(row, totals));
+  }
+
+  private toResponse(row: WalletRow, balanceMinor: number): WalletResponseDto {
     return {
       id: row.id,
       name: row.name,
       type: row.type,
       openingBalanceMinor: row.openingBalanceMinor,
+      balanceMinor,
       status: row.status,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
