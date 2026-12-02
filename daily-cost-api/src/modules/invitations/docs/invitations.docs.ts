@@ -7,6 +7,8 @@ import {
 } from '../../../common/swagger/api-envelope.dto';
 import { CreateInvitationDto } from '../dto/create-invitation.dto';
 import { InvitationResponseDto } from '../dto/invitation-response.dto';
+import { AcceptedInvitationResponseDto } from '../dto/accepted-invitation-response.dto';
+import { AcceptInvitationDto } from '../dto/accept-invitation.dto';
 
 // ---------- response envelopes ----------
 
@@ -189,4 +191,63 @@ export const ApiRevokeInvitation = () =>
       ].join('\n'),
     ),
     unauthorized(),
+  );
+
+  export class AcceptInvitationEnvelopeDto {
+  @ApiProperty({ type: AcceptedInvitationResponseDto })
+  data: AcceptedInvitationResponseDto;
+
+  @ApiProperty({ type: ApiMetaDto })
+  meta: ApiMetaDto;
+}
+
+export const ApiAcceptInvitation = () =>
+  applyDecorators(
+    ApiOperation({
+      operationId: 'acceptInvitation',
+      summary: 'Join a family with an invitation code',
+      description: [
+        'The signed-in user joins the family the code belongs to, with the role chosen when the invitation was created. Any signed-in user can call it; there is no family in the path because the caller is not a member yet.',
+        '',
+        '- **The code** is case-insensitive and spaces or dashes are ignored (`k7m2-qx9p` works). It works once.',
+        '- **Claimed atomically:** if two people send the same code at the same moment, exactly one joins; the other gets `404`. If anything fails after the code was claimed, the whole operation is undone and the code stays usable.',
+        '- **Retries are safe:** if the same user sends a code they already used successfully (for example after a network timeout), they get the same success response and nothing changes.',
+        '- **Returning members:** someone who was removed from the family, or who left, can rejoin with a new invitation. Their old membership is reactivated with the new role, so their past transactions stay attributed to them.',
+        '- **What to do next:** reload `GET /families`; the new family is in the list.',
+        '',
+        '**One answer for every bad code.** A wrong, malformed, expired, already used or revoked code, a code of an archived family, and a code whose creator has since left the family all return the same `404 INVITATION_NOT_FOUND`, so the response reveals nothing about which codes exist.',
+        '',
+        '**Guessing protection.** After 5 invalid codes within 15 minutes a user is locked out for the rest of that window and gets `429 TOO_MANY_REQUESTS` with `details.retryAfterSeconds`, even for a valid code. Malformed codes and `ALREADY_MEMBER` answers do not count. A rate limit per client IP also applies and answers `429` as well.',
+      ].join('\n'),
+    }),
+    ApiBody({
+      type: AcceptInvitationDto,
+      examples: {
+        plain: { summary: 'The code as shared', value: { code: 'K7M2QX9P' } },
+        typed: { summary: 'Typed by hand (case and dash do not matter)', value: { code: 'k7m2-qx9p' } },
+      },
+    }),
+    ApiResponse({
+      status: 201,
+      description:
+        'The user is now an active member. Also returned, unchanged, when the same user retries a code they already used.',
+      type: AcceptInvitationEnvelopeDto,
+    }),
+    error(
+      400,
+      '`VALIDATION_FAILED`: `code` is missing, not a string, or longer than 64 characters, or there are unknown fields. `details` lists the failing fields and rules.',
+    ),
+    unauthorized(),
+    error(
+      404,
+      '`INVITATION_NOT_FOUND`: the code is invalid or has expired (all reasons look the same). Show a generic "invalid or expired code" message.',
+    ),
+    error(
+      409,
+      '`ALREADY_MEMBER`: the user is already an active member of this family. The code is not consumed.',
+    ),
+    error(
+      429,
+      '`TOO_MANY_REQUESTS`: too many invalid codes. `details.retryAfterSeconds` says how long to wait. The per-IP limit uses the same code.',
+    ),
   );

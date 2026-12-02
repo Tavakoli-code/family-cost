@@ -31,3 +31,25 @@ export const codeGenerationFailed = () =>
     'Could not generate an invitation code. Try again',
     HttpStatus.INTERNAL_SERVER_ERROR,
   );
+
+export const invitationInvalid = () =>
+  new AppException(
+    ErrorCode.INVITATION_NOT_FOUND,
+    'The invitation code is invalid or has expired',
+    HttpStatus.NOT_FOUND,
+  );
+
+export const alreadyMember = () =>
+  new AppException(
+    ErrorCode.ALREADY_MEMBER,
+    'You are already a member of this family',
+    HttpStatus.CONFLICT,
+  );
+
+export const tooManyAttempts = (retryAfterSeconds: number) =>
+  new AppException(
+    ErrorCode.TOO_MANY_REQUESTS,
+    'Too many invalid invitation codes. Try again later',
+    HttpStatus.TOO_MANY_REQUESTS,
+    { retryAfterSeconds },
+  );
