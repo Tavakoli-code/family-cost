@@ -301,6 +301,7 @@ Where the family keeps money: cash, bank, mobile money, savings.
 
 - **Names** are 1 to 60 characters, whitespace is collapsed, and they are unique per family ignoring case (archived wallets count, deleted ones do not).
 - **Opening balance** is the amount already in the wallet when tracking starts, in minor units (0 to 2,000,000,000). It can be corrected later; the balance moves by the same difference.
+- **Balance:** every wallet response includes `balanceMinor`, always calculated from the ledger and never stored: `opening + income - expense + transfers in - transfers out`. A transfer takes money out of its source wallet and into its target wallet, so transfers never change the family total. Deleted transactions are ignored, archived wallets keep their balance. A balance can be negative and can exceed 2,000,000,000 even though a single amount cannot: apps must use a 64-bit integer (Kotlin `Long`).
 - **Archive** with `{ "status": "INACTIVE" }`: hidden from the default list and closed to new transactions, history stays. `ACTIVE` restores it.
 - **Delete** is a soft delete and only for wallets without (non-deleted) transactions, as source or as transfer target. Otherwise: `409 WALLET_HAS_TRANSACTIONS` with `details.transactionCount`; archive instead. The row is locked during the check, so a transaction cannot sneak in.
 
