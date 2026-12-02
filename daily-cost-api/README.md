@@ -302,6 +302,21 @@ Admins invite people with a short code; the person creates an account and enters
 
 Error codes the apps handle: `ADMIN_INVITE_FORBIDDEN` (403), `INVITATION_LIMIT_REACHED` (409), `INVITATION_NOT_FOUND` (404).
 
+### Joining with a code
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `POST /invitations/accept` | any signed-in user | `{ "code": "K7M2QX9P" }`. Returns `{ family: { id, name }, memberId, role, joinedAt }` (201). Then reload `GET /families`. |
+
+- Case, spaces and dashes in the code are ignored (`k7m2-qx9p` works).
+- **Atomic:** one code works for one person; if two people send it at once, one gets 404, and a failure midway leaves the code usable.
+- **Retries are safe:** sending a code you already used successfully returns the same success again.
+- **Removed members can rejoin:** their old membership is reactivated with the new role, so their past transactions stay attributed to them.
+- **One answer for every bad code:** wrong, malformed, expired, used, revoked, archived family, or a creator who is no longer a member all return `404 INVITATION_NOT_FOUND`.
+- **Guessing protection:** 5 invalid codes in 15 minutes lock the user out (`429 TOO_MANY_REQUESTS`, `details.retryAfterSeconds`), plus the per-IP auth throttle. The lockout counter is in memory (one API instance).
+
+Error codes the apps handle: `INVITATION_NOT_FOUND` (404, show "invalid or expired code"), `ALREADY_MEMBER` (409), `TOO_MANY_REQUESTS` (429, wait `retryAfterSeconds`).
+
 ## Health and API documentation
 
 ### Health
