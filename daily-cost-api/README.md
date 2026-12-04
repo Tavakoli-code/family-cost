@@ -337,6 +337,26 @@ Error codes the apps handle: `ADMIN_INVITE_FORBIDDEN` (403), `INVITATION_LIMIT_R
 
 Error codes the apps handle: `INVITATION_NOT_FOUND` (404, show "invalid or expired code"), `ALREADY_MEMBER` (409), `TOO_MANY_REQUESTS` (429, wait `retryAfterSeconds`).
 
+## Categories
+
+Expense and income categories. Every family gets the defaults (food, health, education, ...) when it is created; owners and admins add their own.
+
+| Endpoint                                           | Who          | Purpose                                                                                 |
+| -------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------- |
+| `GET /families/:familyId/categories`               | any member   | Active categories. `?type=EXPENSE\|INCOME` and `?includeArchived=true` filter the list. |
+| `GET /families/:familyId/categories/:categoryId`   | any member   | One category                                                                            |
+| `POST /families/:familyId/categories`              | owner, admin | `{ type, name, icon? }`: a custom category                                              |
+| `PATCH /families/:familyId/categories/:categoryId` | owner, admin | Any of `name`, `icon`, `status`; only the fields sent change                            |
+
+- **Showing a category:** the server never translates. Show `name` when it is not `null`, otherwise translate `nameKey`. Custom categories always have a `name`; default categories (`isDefault: true`) have a `nameKey`.
+- **Renaming a default category** sets `name` and keeps its `nameKey`. `{ "name": null }` resets it to the translated name (`400 CATEGORY_NAME_REQUIRED` for custom categories).
+- **The type (`INCOME` or `EXPENSE`) never changes**, and nothing is ever deleted: `{ "status": "INACTIVE" }` archives a category (hidden from the default list, refused on new transactions, kept on old transactions and in reports), `ACTIVE` restores it. There is no DELETE endpoint.
+- **Names** are 1 to 60 characters, whitespace is collapsed, and they are unique per family and type among _active_ categories, ignoring case. Restoring checks the name again.
+- **Icons** are Material icon names (`a-z`, `0-9`, `_`, up to 40 characters); `null` removes the icon.
+- At most 100 categories per type per family, archived included.
+
+Error codes the apps handle: `CATEGORY_NOT_FOUND` (404), `CATEGORY_NAME_TAKEN` (409), `CATEGORY_NAME_REQUIRED` (400), `CATEGORY_LIMIT_REACHED` (409).
+
 ## Health and API documentation
 
 ### Health
