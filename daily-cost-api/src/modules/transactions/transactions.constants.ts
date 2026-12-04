@@ -1,0 +1,7 @@
+export const MAX_TRANSACTION_AMOUNT_MINOR = 2_000_000_000;
+
+export const TRANSACTION_NOTE_MAX_LENGTH = 500;
+
+export const MIN_OCCURRED_AT = new Date('2000-01-01T00:00:00.000Z');
+
+export const MAX_OCCURRED_AT_AHEAD_MS = 24 * 60 * 60 * 1000;
