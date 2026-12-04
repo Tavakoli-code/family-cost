@@ -16,7 +16,7 @@ import {
   MAX_OPENING_BALANCE_MINOR,
   WALLET_NAME_MAX_LENGTH,
 } from '../wallets.constants';
-import { normalizeName } from './transforms';
+import { normalizeName } from '../../../common/validation/transforms';
 
 export class UpdateWalletDto {
   @ApiPropertyOptional({
