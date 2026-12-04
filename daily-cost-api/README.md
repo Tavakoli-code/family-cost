@@ -357,6 +357,29 @@ Expense and income categories. Every family gets the defaults (food, health, edu
 
 Error codes the apps handle: `CATEGORY_NOT_FOUND` (404), `CATEGORY_NAME_TAKEN` (409), `CATEGORY_NAME_REQUIRED` (400), `CATEGORY_LIMIT_REACHED` (409).
 
+## Transactions
+
+The family ledger: income, expense and transfers between wallets. Wallet balances are calculated from it.
+
+| Endpoint                                | Who                  | Purpose                                                                         |
+| --------------------------------------- | -------------------- | ------------------------------------------------------------------------------- |
+| `POST /families/:familyId/transactions` | owner, admin, member | Record a transaction. Returns it with wallet, category and creator names (201). |
+
+Body: `{ type, walletId, toWalletId?, categoryId?, amountMinor, occurredAt, note? }`.
+
+| `type`     | `walletId`           | `toWalletId`                 | `categoryId`                    |
+| ---------- | -------------------- | ---------------------------- | ------------------------------- |
+| `INCOME`   | wallet that receives | not allowed                  | required, an `INCOME` category  |
+| `EXPENSE`  | wallet spent from    | not allowed                  | required, an `EXPENSE` category |
+| `TRANSFER` | wallet taken from    | required, a different wallet | not allowed                     |
+
+- **Amount:** a positive whole number in minor units (1 to 2,000,000,000). The sign comes from the type. A wallet may go below zero.
+- **Date:** `occurredAt` is ISO 8601 **with seconds and a time zone** (`2026-12-04T09:30:00+04:30` or `...Z`), between 2000-01-01 and 24 hours from now, stored as UTC.
+- **Wallets and categories** must belong to the family and be active; the category type must match. Another family's wallet or category looks exactly like an unknown id.
+- **All rule violations are `400 VALIDATION_FAILED`** with `details: [{ field, issues: [{ rule, message }] }]`, every problem listed together. Rules the apps handle: `required`, `notAllowed`, `differentWallet`, `dateRange`, `notFound`, `archived`, `typeMismatch` (plus the usual `isUuid`, `min`, `max`, ...).
+- The wallets are locked (`FOR SHARE`) while the transaction is written, so a wallet cannot be deleted at the same moment; the delete either waits and sees the transaction (409) or the create sees the deleted wallet (`notFound`).
+- `createdBy` is the caller; `familyId`, `createdBy`, `status` and `version` cannot be sent.
+
 ## Health and API documentation
 
 ### Health
